@@ -102,6 +102,7 @@ const EXPECTED_METHODS = [
   'owaspCatalog',
   'paramDiscovery',
   'payloads',
+  'pruneJobs',
   'purgeDomainData',
   'replayHistory',
   'replayHistoryDetail',

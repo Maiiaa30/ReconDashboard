@@ -84,7 +84,7 @@ export function updateDomain(
   }
   if (patch.monitorIntervalHours !== undefined) {
     const h = Math.trunc(Number(patch.monitorIntervalHours))
-    set.monitorIntervalHours = Number.isFinite(h) && h > 0 ? Math.min(h, 168) : 0
+    set.monitorIntervalHours = Number.isFinite(h) && h > 0 ? Math.min(h, 744) : 0
   }
   db.update(domains).set(set).where(eq(domains.id, id)).run()
   invalidateDomainOverviews()

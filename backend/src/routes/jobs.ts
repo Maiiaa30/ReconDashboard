@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { cancelJob, getJob, listJobs, markCancelRequested } from '../jobs/queue'
+import { cancelJob, getJob, listJobs, markCancelRequested, pruneTerminalJobs } from '../jobs/queue'
 import { cancelRunningJob } from '../jobs/worker'
+import { actorName, writeAudit } from '../audit/store'
 import { safeJsonParse } from '../util/json'
 
 function parseJob(job: ReturnType<typeof getJob>) {
@@ -40,4 +41,22 @@ export const jobRoutes: FastifyPluginAsync = async (app) => {
     }
     return { requested: true, job: parseJob(getJob(id)) }
   })
+
+  // Clear terminal (done/error/cancelled) job-log rows. `olderThanHours` keeps
+  // recent activity: 24 = older than a day, 168 = older than a week, 0 = all
+  // terminal rows. Queued/running jobs are never touched (pruneTerminalJobs
+  // filters on status). This prunes the operational Logs view only — the
+  // append-only audit ledger is separate and immutable.
+  app.post<{ Body: { olderThanHours?: number } }>(
+    '/api/jobs/prune',
+    {
+      schema: { body: { type: 'object', properties: { olderThanHours: { type: 'integer', minimum: 0, maximum: 8760 } } } },
+    },
+    async (request) => {
+      const hours = Math.max(0, Math.trunc(Number(request.body?.olderThanHours ?? 0)) || 0)
+      const removed = pruneTerminalJobs(hours * 60 * 60 * 1000)
+      writeAudit({ actor: actorName(request.session.userId), action: 'jobs:prune', target: `olderThanHours=${hours}`, detail: { removed } })
+      return { removed }
+    },
+  )
 }

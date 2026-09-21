@@ -7,7 +7,18 @@ import { api, type Job } from '../api'
 import { useApp, usePoll } from '../state'
 import { useAppEvent } from '../lib/events'
 import { Button, Empty, JobStatusBadge, PageHeader } from '../components/ui'
+import { useToast } from '../components/Toast'
+import { useConfirm } from '../components/Confirm'
 import { summarizeJob, timeAgo } from '../lib/format'
+
+// Retention windows for the "Clear logs" control. Prunes terminal job rows
+// older than the given hours (0 = all); queued/running jobs are never touched.
+const CLEAR_RANGES: { label: string; hours: number }[] = [
+  { label: 'older than 1 day', hours: 24 },
+  { label: 'older than 1 week', hours: 168 },
+  { label: 'older than 1 month', hours: 744 },
+  { label: 'all finished jobs', hours: 0 },
+]
 
 const STATUSES = ['all', 'queued', 'running', 'done', 'error', 'dead', 'cancelled'] as const
 type StatusFilter = (typeof STATUSES)[number]
@@ -151,6 +162,9 @@ export function Jobs() {
   const [domainFilter, setDomainFilter] = useState<number | 'all'>('all')
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [cancelling, setCancelling] = useState<number | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const toast = useToast()
+  const confirm = useConfirm()
 
   const load = useCallback(() => {
     api.jobs().then((r) => { setJobs(r.jobs); setLoadError(false) }).catch(() => setLoadError(true))
@@ -169,6 +183,26 @@ export function Jobs() {
     } finally {
       setCancelling(null)
       load()
+    }
+  }
+
+  async function clearLogs(hours: number, label: string) {
+    const ok = await confirm({
+      title: 'Clear logs?',
+      message: `Remove ${label} from the activity log. Queued and running jobs are kept, and the audit ledger is untouched.`,
+      confirmLabel: 'Clear',
+      tone: 'danger',
+    })
+    if (!ok) return
+    setClearing(true)
+    try {
+      const { removed } = await api.pruneJobs(hours)
+      toast.success(removed ? `Cleared ${removed} log ${removed === 1 ? 'entry' : 'entries'}.` : 'No matching logs to clear.')
+      load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to clear logs.')
+    } finally {
+      setClearing(false)
     }
   }
 
@@ -231,10 +265,28 @@ export function Jobs() {
         title="Activity log"
         subtitle="Every background job — discovery, scans, tools, OSINT — newest first"
         actions={
-          <span className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
-            live
-          </span>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Clear activity-log entries"
+              disabled={clearing}
+              value=""
+              onChange={(e) => {
+                const r = CLEAR_RANGES.find((x) => String(x.hours) === e.target.value)
+                if (r) void clearLogs(r.hours, r.label)
+                e.target.value = ''
+              }}
+              className="rounded-lg border border-hair bg-ink-950 px-2 py-1 text-xs text-zinc-300 outline-none hover:border-hair-strong focus:border-accent-500 disabled:opacity-50"
+            >
+              <option value="">{clearing ? 'Clearing…' : 'Clear logs…'}</option>
+              {CLEAR_RANGES.map((r) => (
+                <option key={r.hours} value={r.hours}>{r.label}</option>
+              ))}
+            </select>
+            <span className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
+              live
+            </span>
+          </div>
         }
       />
 

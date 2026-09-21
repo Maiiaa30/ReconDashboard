@@ -96,7 +96,7 @@ export const domainRoutes: FastifyPluginAsync = async (app) => {
           properties: {
             mode: { type: 'string', enum: ['passive_only', 'active_authorized'] },
             label: { type: ['string', 'null'], maxLength: 200 },
-            monitorIntervalHours: { type: 'integer', minimum: 0, maximum: 168 },
+            monitorIntervalHours: { type: 'integer', minimum: 0, maximum: 744 },
             // Engagement scope: allow/deny lists of hosts or CIDRs (active scans).
             scopeConfig: {
               type: 'object',

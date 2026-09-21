@@ -25,6 +25,16 @@ const CHIP: Record<string, string> = {
   purple: 'bg-purple-500/15 text-purple-400',
 }
 
+// Compact label for the auto-monitor interval badge (e.g. 6h, daily, 3d, weekly).
+function fmtInterval(hours: number): string {
+  if (hours < 24) return `${hours}h`
+  const days = hours / 24
+  if (days === 1) return 'daily'
+  if (days === 7) return 'weekly'
+  if (days === 30 || days === 31) return 'monthly'
+  return Number.isInteger(days) ? `${days}d` : `${hours}h`
+}
+
 // datetime-local <-> epoch-ms helpers for the authorization window.
 function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
@@ -304,7 +314,7 @@ function DomainCard({
               {active ? <Badge tone="amber">active</Badge> : <Badge tone="green">passive</Badge>}
             </button>
             {d.subdomains.new > 0 && <Badge tone="blue">+{d.subdomains.new} new</Badge>}
-            {d.monitorIntervalHours > 0 && <Badge tone="indigo">auto {d.monitorIntervalHours}h</Badge>}
+            {d.monitorIntervalHours > 0 && <Badge tone="indigo">auto {fmtInterval(d.monitorIntervalHours)}</Badge>}
           </div>
         </div>
         <Badge tone={rs.tone}>
@@ -455,7 +465,12 @@ function DomainCard({
             <option value={0}>Monitor: off</option>
             <option value={6}>every 6h</option>
             <option value={12}>every 12h</option>
-            <option value={24}>every 24h</option>
+            <option value={24}>every day</option>
+            <option value={48}>every 2 days</option>
+            <option value={72}>every 3 days</option>
+            <option value={168}>every week</option>
+            <option value={336}>every 2 weeks</option>
+            <option value={744}>every month</option>
           </select>
           <div className="ml-auto flex gap-1.5">
             <Button variant="ghost" onClick={() => (editing ? setEditing(false) : openEdit())}>
