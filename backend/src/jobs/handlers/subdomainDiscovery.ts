@@ -4,6 +4,7 @@ import { safeJsonParse } from '../../util/json'
 import { alertSubdomains, type SubdomainAlert } from '../../notify/discord'
 import { certSpotterSubdomains } from '../../sources/certspotter'
 import { crtShSubdomains } from '../../sources/crtsh'
+import { crtNameSubdomains } from '../../sources/crtname'
 import { dnsxResolveHosts } from '../../sources/dnsx'
 import { httpxProbeHosts } from '../../sources/httpx'
 import { browserProbeHost } from '../../sources/browserProbe'
@@ -33,8 +34,9 @@ export async function subdomainDiscoveryHandler({ params, log, signal, progress 
   // latency on top of certspotter/subfinder — the job finishes in max(sources)
   // rather than the sum, and one source failing never blocks the others.
   progress(`querying passive subdomain sources for ${domain.host}`)
-  const [crtRes, csRes, sfRes] = await Promise.allSettled([
+  const [crtRes, cnRes, csRes, sfRes] = await Promise.allSettled([
     crtShSubdomains(domain.host, signal),
+    crtNameSubdomains(domain.host, signal),
     certSpotterSubdomains(domain.host, signal),
     subfinderSubdomains(domain.host, signal),
   ])
@@ -46,6 +48,15 @@ export async function subdomainDiscoveryHandler({ params, log, signal, progress 
   } else {
     sources.crtsh = `error: ${crtRes.reason instanceof Error ? crtRes.reason.message : String(crtRes.reason)}`
     log.warn({ domain: domain.host, err: crtRes.reason }, 'crt.sh discovery failed')
+  }
+
+  // crt.name (CT mirror — same logs as crt.sh, far more reliable)
+  if (cnRes.status === 'fulfilled') {
+    for (const host of cnRes.value) discovered.push({ host, source: 'crtname' })
+    sources.crtname = cnRes.value.length
+  } else {
+    sources.crtname = `error: ${cnRes.reason instanceof Error ? cnRes.reason.message : String(cnRes.reason)}`
+    log.warn({ domain: domain.host, err: cnRes.reason }, 'crt.name discovery failed')
   }
 
   // certspotter (redundant CT source — covers crt.sh outages)

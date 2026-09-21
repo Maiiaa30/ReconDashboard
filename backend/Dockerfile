@@ -54,6 +54,21 @@ RUN set -ux; \
     rm -f /tmp/*.zip /tmp/*.tar.gz; \
     subfinder -version; dnsx -version; httpx -version; nuclei -version; ffuf -V
 
+# Pre-bake nuclei templates into the image as the `node` user (whose HOME the
+# runtime uses). Without this, nuclei downloads ~14k templates from GitHub on its
+# first run; on the Tailscale-only VPS that egress is blocked, so the download
+# fails and every scan errors with a bare "Command failed: nuclei …". Baking at
+# build time (GitHub is reachable from the build host) makes scans self-contained.
+# Best-effort: the build still succeeds if the fetch hiccups, and the runtime
+# download remains a fallback wherever egress allows it.
+# gosu runs as `node`, so the templates land in /home/node/nuclei-templates
+# owned by node (its runtime default dir). Fail the build if the fetch produced
+# no templates rather than shipping a scanner image that errors on first use.
+RUN HOME=/home/node gosu node nuclei -update-templates \
+  && count="$(find /home/node/nuclei-templates -name '*.yaml' | wc -l)" \
+  && echo "nuclei templates baked: $count" \
+  && [ "$count" -gt 1000 ]
+
 # Extra scanners are pinned too, avoiding GitHub API rate limits and preventing
 # an upstream release from changing an otherwise identical image build.
 RUN set -ux; \

@@ -211,9 +211,15 @@ export async function nucleiHandler({ params, log, signal, progress }: JobContex
     const res = await run('nuclei', args, { timeoutMs: 600_000, signal })
     stdout = res.stdout
   } catch (err) {
-    const e = err as Error & { stdout?: string }
+    const e = err as Error & { stdout?: string; stderr?: string }
     stdout = e.stdout ?? ''
-    if (!stdout) throw err
+    // nuclei exits non-zero on a hard error (e.g. templates missing and the
+    // runtime download is blocked) with the reason on stderr — surface it so
+    // the job records why, instead of a bare "Command failed: nuclei …".
+    if (!stdout) {
+      const detail = (e.stderr ?? '').trim().split('\n').slice(-3).join(' ').slice(0, 300)
+      throw new Error(detail ? `nuclei failed: ${detail}` : e.message)
+    }
   }
 
   const results: any[] = []

@@ -1,16 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type Domain } from './api'
-
-interface AppState {
-  domains: Domain[]
-  loading: boolean
-  selectedId: number | null
-  selected: Domain | null
-  select: (id: number | null) => void
-  refreshDomains: () => Promise<void>
-}
-
-const Ctx = createContext<AppState | null>(null)
+import { AppCtx, type AppState } from './app-context'
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [domains, setDomains] = useState<Domain[]>([])
@@ -72,11 +62,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [domains, loading, selectedId, select, refreshDomains],
   )
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
 }
 
 export function useApp(): AppState {
-  const ctx = useContext(Ctx)
+  const ctx = useContext(AppCtx)
   if (!ctx) throw new Error('useApp must be used within AppProvider')
   return ctx
 }

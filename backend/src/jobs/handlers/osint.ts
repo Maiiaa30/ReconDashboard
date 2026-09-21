@@ -6,6 +6,7 @@ import { enumerateBuckets } from '../../sources/buckets'
 import { asnLookup } from '../../sources/asn'
 import { certSpotterSubdomains } from '../../sources/certspotter'
 import { crtShSubdomains } from '../../sources/crtsh'
+import { crtNameSubdomains } from '../../sources/crtname'
 import { resolveDns } from '../../sources/dns'
 import { gatherDnsIntel } from '../../sources/dnsIntel'
 import { fingerprintHost } from '../../sources/fingerprint'
@@ -55,20 +56,30 @@ export async function osintHandler({ params, log, signal, progress }: JobContext
       }
     })(),
     (async () => {
-      try {
-        let ctHosts: string[]
-        let source = 'crt.sh'
-        try {
-          ctHosts = await crtShSubdomains(host, signal)
-        } catch (err) {
-          if (signal.aborted) throw err
-          log.warn({ host, err }, 'crt.sh failed, falling back to certspotter')
-          ctHosts = await certSpotterSubdomains(host, signal)
-          source = 'certspotter (crt.sh unavailable)'
+      // Query all three CT sources and union them — crt.sh is flaky, so relying
+      // on any single source loses hosts. crt.name mirrors the same logs far
+      // more reliably; certspotter is an independent CT index.
+      const [crtRes, cnRes, csRes] = await Promise.allSettled([
+        crtShSubdomains(host, signal),
+        crtNameSubdomains(host, signal),
+        certSpotterSubdomains(host, signal),
+      ])
+      const merged = new Set<string>()
+      const ok: string[] = []
+      for (const [name, r] of [['crt.sh', crtRes], ['crt.name', cnRes], ['certspotter', csRes]] as const) {
+        if (r.status === 'fulfilled') {
+          for (const h of r.value) merged.add(h)
+          ok.push(name)
+        } else {
+          log.warn({ host, err: r.reason }, `${name} lookup failed`)
         }
-        result.crtsh = { count: ctHosts.length, sample: ctHosts.slice(0, 50), source }
-      } catch (err) {
-        result.crtsh = { error: err instanceof Error ? err.message : String(err) }
+      }
+      if (ok.length === 0) {
+        const why = crtRes.status === 'rejected' ? crtRes.reason : 'all CT sources failed'
+        result.crtsh = { error: why instanceof Error ? why.message : String(why) }
+      } else {
+        const ctHosts = [...merged]
+        result.crtsh = { count: ctHosts.length, sample: ctHosts.slice(0, 50), source: ok.join(' + ') }
       }
     })(),
   ])

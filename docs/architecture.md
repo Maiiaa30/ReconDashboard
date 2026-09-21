@@ -91,7 +91,7 @@ drive it with `app.inject()`. `main()` adds the background workers and calls
   findings, recon, scans, tools, owasp, replay, capture, assessments, audit, meta,
   and so on). Routes validate input, enforce gating, enqueue jobs, and read from
   the stores. They hold no scanning logic themselves.
-- **`sources/`** - passive and active data collectors: crtsh, certspotter,
+- **`sources/`** - passive and active data collectors: crtsh, crtname, certspotter,
   subfinder, internetdb, cvedb, dns, whois, httpProbe, takeover, screenshot,
   fingerprint, the passive URL sources (wayback / commoncrawl / urlscan / otx),
   ASN/TLS-cert harvesters, cloud-bucket enum, JS recon, and the binary-tool

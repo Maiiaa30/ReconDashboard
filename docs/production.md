@@ -18,6 +18,12 @@ See [`docker-compose.prod.yml`](../docker-compose.prod.yml) for the topology and
   also **best-effort installs `wafw00f`** (WAF brand fingerprinting). If that pip
   install is unavailable the app falls back to the header-based WAF detection, so a
   missing binary degrades gracefully rather than breaking the WAF features.
+- **Nuclei templates are baked at build time.** The image runs `nuclei
+  -update-templates` (as the `node` user, into `/home/node/nuclei-templates`) during
+  the build and fails the build if fewer than ~1000 land. This matters on a
+  Tailscale-only host: without baked templates nuclei tries to fetch ~14k templates
+  from GitHub on its first scan, that egress is blocked, and every `nuclei` job fails
+  with a bare `Command failed`. A rebuild (`up -d --build`) refreshes the templates.
 - **`NODE_ENV=production`**, no read-write source bind mounts — the image is the
   artifact.
 - **CSRF Origin check** enforced on state-changing session requests
