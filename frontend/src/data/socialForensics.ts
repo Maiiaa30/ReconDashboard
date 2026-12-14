@@ -104,6 +104,7 @@ export const RESOURCES: Resource[] = [
   // ---- Reverse & metadata ----
   { id: 'gravatar', name: 'Gravatar (profile by email)', category: 'Reverse & metadata', url: 'https://gravatar.com/', types: ['email'], note: 'Gravatar profile is keyed on the MD5 of the email — check via a Gravatar lookup tool.' },
   { id: 'epieos', name: 'Epieos (email/phone lookup)', category: 'Reverse & metadata', url: 'https://epieos.com/', types: ['email', 'phone'] },
+  { id: 'usersearch', name: 'UserSearch (username/email/phone)', category: 'Reverse & metadata', url: 'https://usersearch.com/', types: ['username', 'email', 'phone'], note: 'Open the homepage and enter the selector manually. Combines public and premium data in one platform for investigators. Some username searches need no account; full access requires an account and premium data is paid.' },
   { id: 'truecaller', name: 'Truecaller (phone)', category: 'Reverse & metadata', url: 'https://www.truecaller.com/search/global/{q}', types: ['phone'] },
   { id: 'g-images', name: 'Google Images (reverse — paste an image URL)', category: 'Reverse & metadata', url: 'https://images.google.com/', types: ['username', 'name'], note: 'Reverse-search a profile avatar to correlate accounts.' },
 ]
